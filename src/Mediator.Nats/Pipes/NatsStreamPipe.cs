@@ -62,7 +62,7 @@ public class NatsStreamPipe : IMulticastPubPipe
     public async Task PassAsync<TMessage>(MessageContext<TMessage> ctx, CancellationToken cancellationToken = default)
     {
         await _connection.ConnectAsync().ConfigureAwait(false);
-        var streamName = ctx.Route.ToStreamName();
+        var streamName = ctx.Route.ToStreamSubject();
         await EnsureStreamAsync(streamName, cancellationToken).ConfigureAwait(false);
         var natsJsPubOpts = new PropertyBinder<NatsJSPubOpts>().Bind(ctx.ServiceProps).Build();
         await _jetStream.PublishAsync<SerializableMessageContext<TMessage>>(streamName, ctx, opts: natsJsPubOpts,
@@ -84,7 +84,7 @@ public class NatsStreamPipe : IMulticastPubPipe
     {
         await _connection.ConnectAsync().ConfigureAwait(false);
         var route = Route.For<TMessage>(routingKey);
-        var streamName = route.ToStreamName();
+        var streamName = route.ToStreamSubject();
         await EnsureConsumerAsync(streamName, subscriptionId, cancellationToken).ConfigureAwait(false);
         var pipeConnection = ConnectPipe<TMessage>(connectionName, route, pipe, streamName, subscriptionId);
 

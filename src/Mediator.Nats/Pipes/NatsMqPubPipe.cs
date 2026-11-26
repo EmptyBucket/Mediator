@@ -23,6 +23,7 @@
 
 using System.Collections.Concurrent;
 using Mediator.Handlers;
+using Mediator.Nats.Utils;
 using Mediator.Pipes;
 using Mediator.Pipes.Utils;
 using Mediator.Utils;
@@ -50,7 +51,7 @@ public class NatsMqPubPipe : IMulticastPubPipe
     {
         await _connection.ConnectAsync().ConfigureAwait(false);
         var messageProperties = new PropertyBinder<NatsPubOpts>().Bind(ctx.ServiceProps).Build();
-        await _connection.PublishAsync(ctx.Route.ToString(), ctx, opts: messageProperties,
+        await _connection.PublishAsync(ctx.Route.ToMqSubject(), ctx, opts: messageProperties,
             cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
@@ -78,7 +79,7 @@ public class NatsMqPubPipe : IMulticastPubPipe
         CancellationToken cancellationToken)
     {
         var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var task = HandleAsync<TMessage>(pipe, route.ToString(), cts.Token);
+        var task = HandleAsync<TMessage>(pipe, route.ToMqSubject(), cts.Token);
         var pipeConnection = new PipeConnection<IPubPipe>(connectionName, route, pipe, DisconnectPipe,
             DisconnectPipeAsync);
         _pipeConnections.TryAdd(pipeConnection, (cts, task));
