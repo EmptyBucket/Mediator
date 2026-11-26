@@ -34,6 +34,7 @@ public class NatsStreamPipeTests
         serviceCollection
             .AddSingleton(_natsConnection)
             .AddTransient<NatsStreamPipe>()
+            .AddTransient<NatsMqPubPipe>()
             .AddMediator(lifetime: ServiceLifetime.Transient);
         _serviceProvider = serviceCollection.BuildServiceProvider();
     }
@@ -126,6 +127,45 @@ public class NatsStreamPipeTests
             Times.Once());
         await _fEndPipe.VerifyAsync(p => p.PassAsync(
                 It.Is<MessageContext<SomeEvent>>(c => c.Message.Equals(someEvent2)), It.IsAny<CancellationToken>()),
+            Times.Once());
+    }
+
+    [Test]
+    public async Task PublishAsync_WhenNatsMqTopology_CallPassAsync()
+    {
+        var (dispatch, _) = _mediator.Topology;
+        await using var pipe = _serviceProvider.GetRequiredService<NatsMqPubPipe>();
+        var someEvent = new SomeEvent(Guid.NewGuid());
+
+        await dispatch.ConnectOutAsync<SomeEvent>(pipe);
+        await pipe.ConnectOutAsync<SomeEvent>(_fEndPipe.Object);
+        await _mediator.PublishAsync(someEvent);
+
+        await _fEndPipe.VerifyAsync(p => p.PassAsync(
+                It.Is<MessageContext<SomeEvent>>(c => c.Message.Equals(someEvent)),
+                It.IsAny<CancellationToken>()),
+            Times.Once());
+    }
+
+    [Test]
+    public async Task PublishAsync_WhenNatsMqTopologyWithTwoConsumers_CallPassAsyncOnBoth()
+    {
+        var (dispatch, _) = _mediator.Topology;
+        await using var pipe = _serviceProvider.GetRequiredService<NatsMqPubPipe>();
+        var someEvent = new SomeEvent(Guid.NewGuid());
+
+        await dispatch.ConnectOutAsync<SomeEvent>(pipe);
+        await pipe.ConnectOutAsync<SomeEvent>(_fEndPipe.Object);
+        await pipe.ConnectOutAsync<SomeEvent>(_sEndPipe.Object);
+        await _mediator.PublishAsync(someEvent);
+
+        await _fEndPipe.VerifyAsync(p => p.PassAsync(
+                It.Is<MessageContext<SomeEvent>>(c => c.Message.Equals(someEvent)),
+                It.IsAny<CancellationToken>()),
+            Times.Once());
+        await _sEndPipe.VerifyAsync(p => p.PassAsync(
+                It.Is<MessageContext<SomeEvent>>(c => c.Message.Equals(someEvent)),
+                It.IsAny<CancellationToken>()),
             Times.Once());
     }
 
